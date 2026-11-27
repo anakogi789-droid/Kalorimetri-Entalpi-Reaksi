@@ -1,0 +1,1468 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lab Maya: Penentuan Entalpi Reaksi (Kalorimetri)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Library Confetti JS -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;800;900&display=swap');
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            background-color: #0f172a;
+            overflow: hidden;
+            font-family: 'Inter', sans-serif;
+            height: 100%;
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        /* Kontainer Full-Width Adaptif tanpa ruang hitam */
+        #app-wrapper {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            height: 100dvh;
+            background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            box-sizing: border-box;
+        }
+
+        .scrollable-area { overflow-y: auto; overflow-x: hidden; }
+        .scrollable-area::-webkit-scrollbar { width: 6px; }
+        .scrollable-area::-webkit-scrollbar-track { background: transparent; }
+        .scrollable-area::-webkit-scrollbar-thumb { background-color: #475569; border-radius: 10px; }
+
+        .tab-content { display: none !important; width: 100%; height: 100%; min-height: 0; overflow: hidden; animation: fadeIn 0.3s ease-in-out; }
+        .tab-content.active { display: flex !important; flex-direction: column; }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        .btn-interactive { transition: all 0.15s ease; cursor: pointer; }
+        .btn-interactive:active { transform: scale(0.95); }
+
+        .glass-panel {
+            background: rgba(30, 41, 59, 0.72);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        /* Custom Slider */
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 18px;
+            width: 18px;
+            border-radius: 50%;
+            background: #f97316;
+            cursor: pointer;
+            margin-top: -6px;
+            box-shadow: 0 0 10px rgba(249, 115, 22, 0.8);
+            border: 2px solid #fff;
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 6px;
+            cursor: pointer;
+            background: #475569;
+            border-radius: 3px;
+        }
+        input[type=range]:focus { outline: none; }
+
+        /* Animasi Pengaduk */
+        @keyframes stirMotion {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-28px); }
+        }
+        .stirring {
+            animation: stirMotion 0.55s ease-in-out infinite;
+        }
+
+        /* Animasi Uap Panas / Embun Dingin */
+        @keyframes floatUp {
+            0% { transform: translateY(0px) scale(0.9); opacity: 0; }
+            40% { opacity: 0.75; }
+            100% { transform: translateY(-35px) scale(1.2); opacity: 0; }
+        }
+        .steam-anim {
+            animation: floatUp 1.8s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="app-wrapper">
+
+        <!-- ==================== SPLASH SCREEN ==================== -->
+        <div id="splash-screen" class="absolute inset-0 z-50 flex flex-col items-center justify-end pb-12 bg-slate-950 transition-opacity duration-700 ease-in-out overflow-hidden">
+            <!-- Gambar Splash Screen Utama (Fix 100% tanpa zoom/terpotong) -->
+            <img src="https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEhs1f4P0RI7QBMaz8442OgbUIM7hZtirYbP4E3_f9ofJGt-GqHyJZgEb-mGPcPud1QmLGBpKW0PCmz9NQSrqQyeXiruMX8xJiHPTVrAQBKHBYS0QjAXxIC6afqAi6pBo92ht1VfERtjTjbzYir2AXw16IYHB-GUg77YB48A8o8FKeNi4TwzmdngDBPjIA8Q/s1672/Laboratorium%20Maya%20Kimia_%20Kalorimetri%20Futuristik.png" alt="Splash Screen Laboratorium Maya Kalorimetri" class="absolute inset-0 w-full h-full object-fill z-0 pointer-events-none">
+
+            <div class="absolute inset-0 bg-gradient-to-t from-slate-950/70 via-transparent to-transparent z-[1] pointer-events-none"></div>
+
+            <!-- Loading & Tombol START -->
+            <div class="relative z-10 w-3/4 max-w-md flex flex-col items-center gap-5">
+                <div id="loading-container" class="w-full bg-slate-900/85 rounded-full h-8 border-2 border-amber-400/70 p-1 shadow-[0_0_20px_rgba(0,0,0,0.8)] backdrop-blur-sm transition-opacity duration-300">
+                    <div id="loading-bar" class="bg-gradient-to-r from-blue-600 via-cyan-400 to-amber-400 h-full rounded-full w-0 transition-all duration-75 relative overflow-hidden">
+                        <div class="absolute top-0 left-0 w-full h-full bg-white/20 transform -skew-x-12 animate-pulse"></div>
+                        <span id="loading-text" class="absolute inset-0 flex items-center justify-center text-sm font-bold text-white drop-shadow-[0_2px_2px_rgba(0,0,0,0.8)]">0%</span>
+                    </div>
+                </div>
+
+                <button id="btn-mulai" class="hidden transform scale-90 opacity-0 bg-gradient-to-b from-amber-300 via-amber-400 to-orange-500 hover:from-amber-200 hover:to-orange-400 text-slate-950 font-extrabold text-2xl py-3 px-14 rounded-full shadow-[0_0_30px_rgba(251,191,36,0.75)] border-4 border-amber-100 transition-all duration-500 hover:scale-110 active:scale-95 z-20">
+                    START
+                </button>
+            </div>
+        </div>
+
+        <!-- ==================== HALAMAN SELAMAT DATANG (USER INFO) ==================== -->
+        <div id="user-info-screen" class="absolute inset-0 w-full h-full overflow-hidden z-40 flex flex-col items-center justify-center bg-slate-950 transition-opacity duration-700 ease-in-out hidden opacity-0">
+            <img src="https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEh52kVbs3gZSjznnMjI6EeeZlHhtl2hdtvRwStANy-x_KY2Ou4ANd7W9s-_ECJTw4IVU22hNgFwKGnqhugcBetm_I-7qsifLNfaNZE_jbSpFZ9ItmpfCVMmbFRvRwSQnpoZUjyQA6uOhzMfKC0I-9pc-7v63J8cqthM2qNISfRSaJQxdyqq_axOoWch1ndE/s1672/Laboratorium%20Sains%20Futuristik%20Biru%20Emas.png" alt="Latar Belakang Laboratorium Sains Futuristik Biru Emas" class="absolute inset-0 w-full h-full object-fill z-0 pointer-events-none">
+            <div class="absolute inset-0 bg-slate-950/20 z-[1] pointer-events-none"></div>
+
+            <!-- Kolom Penulisan Identitas selaras dengan panel tengah biru-emas pada gambar -->
+            <div class="relative z-10 w-[86%] max-w-[410px] bg-slate-950/70 border-2 border-amber-400/75 px-7 py-6 rounded-2xl shadow-[0_0_45px_rgba(14,165,233,0.35),inset_0_0_20px_rgba(251,191,36,0.12)] transform transition-transform duration-500 scale-95 backdrop-blur-md" id="user-info-card">
+                <div class="flex justify-center mb-3">
+                    <div class="w-14 h-14 bg-gradient-to-tr from-blue-600 via-cyan-500 to-amber-400 rounded-full flex items-center justify-center shadow-[0_0_20px_rgba(251,191,36,0.45)] border-2 border-amber-200 text-2xl">
+                        🌡️
+                    </div>
+                </div>
+                <h2 class="text-2xl font-extrabold text-center text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-yellow-300 to-sky-300 tracking-wide mb-1">Selamat Datang</h2>
+                <p class="text-sky-100/85 text-center text-xs sm:text-sm mb-5">Lengkapi identitas praktikan sebelum memasuki Lab Maya Kalorimetri.</p>
+
+                <div class="space-y-3.5">
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-amber-300 mb-1">Nama Lengkap</label>
+                        <input type="text" id="input-nama" class="w-full bg-slate-900/85 text-white px-4 py-2.5 rounded-lg border border-sky-400/60 focus:border-amber-400 focus:ring-1 focus:ring-amber-400 outline-none transition-all placeholder-slate-400" placeholder="Masukkan nama Anda">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-amber-300 mb-1">Asal Sekolah</label>
+                        <input type="text" id="input-sekolah" class="w-full bg-slate-900/85 text-white px-4 py-2.5 rounded-lg border border-sky-400/60 focus:border-amber-400 focus:ring-1 focus:ring-amber-400 outline-none transition-all placeholder-slate-400" placeholder="SMAN 8 Sidenreng Rappang">
+                    </div>
+                    <p id="login-error-msg" class="text-xs text-red-400 font-semibold text-center hidden">Mohon isi Nama Lengkap dan Asal Sekolah terlebih dahulu!</p>
+                    <button id="btn-masuk-lab" class="w-full mt-2 bg-gradient-to-r from-blue-600 via-sky-500 to-amber-400 hover:from-blue-500 hover:via-sky-400 hover:to-amber-300 text-slate-950 font-extrabold py-3 rounded-lg shadow-[0_0_20px_rgba(251,191,36,0.4)] border border-amber-200 transition-all transform hover:scale-[1.03] active:scale-95 tracking-wide">
+                        MASUK LABORATORIUM
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== HEADER & NAVIGASI ==================== -->
+        <header id="main-header" class="shrink-0 bg-slate-800 border-b border-slate-700 p-4 flex flex-col gap-3 shadow-lg z-10 hidden opacity-0 transition-opacity duration-700">
+            <div class="flex justify-between items-center px-2">
+                <div class="flex items-center gap-3">
+                    <img src="https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEhs1f4P0RI7QBMaz8442OgbUIM7hZtirYbP4E3_f9ofJGt-GqHyJZgEb-mGPcPud1QmLGBpKW0PCmz9NQSrqQyeXiruMX8xJiHPTVrAQBKHBYS0QjAXxIC6afqAi6pBo92ht1VfERtjTjbzYir2AXw16IYHB-GUg77YB48A8o8FKeNi4TwzmdngDBPjIA8Q/s1672/Laboratorium%20Maya%20Kimia_%20Kalorimetri%20Futuristik.png" alt="Ikon Lab Maya Kalorimetri" class="w-16 h-10 rounded-lg object-fill border-2 border-amber-400/80 shadow-md shrink-0">
+                    <div class="flex flex-col">
+                        <h1 class="text-xl sm:text-2xl font-bold text-orange-400 tracking-wide flex items-center gap-2">
+                            Lab Maya: Kalorimetri &amp; Entalpi Reaksi
+                        </h1>
+                        <span id="display-user-info" class="text-xs font-semibold text-slate-400 mt-0.5 tracking-wide">Praktikan: -</span>
+                    </div>
+                </div>
+                <span class="text-amber-300 text-xs sm:text-sm font-bold bg-slate-700 px-3 py-1 rounded-full border border-orange-500/40 shrink-0">KIMIA SMA - FASE F</span>
+            </div>
+
+            <nav class="flex flex-wrap gap-2 px-2 justify-center">
+                <button class="nav-btn bg-orange-600 text-white px-4 py-2 rounded-md font-semibold text-sm btn-interactive shadow-md border border-orange-400" data-target="tab-tujuan">Tujuan</button>
+                <button class="nav-btn bg-slate-700 hover:bg-slate-600 text-slate-200 px-4 py-2 rounded-md font-semibold text-sm btn-interactive shadow-md" data-target="tab-teori">Teori</button>
+                <button class="nav-btn bg-slate-700 hover:bg-slate-600 text-slate-200 px-4 py-2 rounded-md font-semibold text-sm btn-interactive shadow-md" data-target="tab-prosedur">Prosedur</button>
+                <button class="nav-btn bg-slate-700 hover:bg-slate-600 text-slate-200 px-4 py-2 rounded-md font-semibold text-sm btn-interactive shadow-md" data-target="tab-simulasi">Simulasi</button>
+                <button class="nav-btn bg-slate-700 hover:bg-slate-600 text-slate-200 px-4 py-2 rounded-md font-semibold text-sm btn-interactive shadow-md" data-target="tab-lkpd">LKPD</button>
+                <button class="nav-btn bg-slate-700 hover:bg-slate-600 text-slate-200 px-4 py-2 rounded-md font-semibold text-sm btn-interactive shadow-md" data-target="tab-tantangan">Tantangan</button>
+                <button class="nav-btn bg-slate-700 hover:bg-slate-600 text-slate-200 px-4 py-2 rounded-md font-semibold text-sm btn-interactive shadow-md" data-target="tab-referensi">Referensi</button>
+                <button class="nav-btn bg-slate-700 hover:bg-slate-600 text-slate-200 px-4 py-2 rounded-md font-semibold text-sm btn-interactive shadow-md" data-target="tab-pengembang">Pengembang</button>
+            </nav>
+        </header>
+
+        <!-- ==================== MAIN CONTENT ==================== -->
+        <main id="main-content" class="flex-1 min-h-0 relative overflow-hidden p-5 md:p-6 text-slate-200 text-base md:text-lg hidden opacity-0 transition-opacity duration-700">
+
+            <!-- TAB 1: TUJUAN -->
+            <div id="tab-tujuan" class="tab-content active">
+                <h2 class="shrink-0 text-3xl font-bold text-white mb-5 border-b border-slate-600 pb-2">Tujuan Pembelajaran</h2>
+                <div class="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-5 gap-6 overflow-y-auto scrollable-area">
+                    <div class="md:col-span-3 glass-panel p-6 rounded-xl shadow-lg flex flex-col justify-center">
+                        <p class="mb-4 text-amber-200">Melalui eksplorasi laboratorium maya kalorimetri ini, peserta didik pada <strong>Fase F</strong> diharapkan mampu:</p>
+                        <ul class="list-disc list-inside space-y-3 ml-3 text-slate-200">
+                            <li>Membedakan <strong>reaksi eksoterm</strong> dan <strong>reaksi endoterm</strong> berdasarkan perubahan suhu larutan di dalam kalorimeter.</li>
+                            <li>Menjelaskan konsep <strong>sistem dan lingkungan</strong> serta perpindahan kalor pada proses pelarutan zat.</li>
+                            <li>Menghitung besar kalor reaksi (<em>q</em>) dan <strong>perubahan entalpi molar (&Delta;H)</strong> secara kuantitatif menggunakan data kalorimetri.</li>
+                            <li>Menerapkan prinsip termokimia untuk merancang aplikasi nyata berupa <strong>kompres panas (<em>hot pack</em>)</strong> dan <strong>kompres dingin (<em>cold pack</em>)</strong>.</li>
+                        </ul>
+                    </div>
+                    <div class="md:col-span-2 glass-panel p-3 rounded-xl shadow-lg flex items-center justify-center overflow-hidden bg-slate-900/60">
+                        <!-- Ilustrasi SVG Eksoterm vs Endoterm -->
+                        <svg viewBox="0 0 420 310" class="w-full h-full rounded-lg" preserveAspectRatio="xMidYMid meet">
+                            <rect width="420" height="310" fill="#0f172a" rx="10" />
+                            <!-- Kiri: Eksoterm -->
+                            <rect x="18" y="20" width="182" height="270" rx="10" fill="#1e293b" stroke="#f97316" stroke-width="2" />
+                            <text x="109" y="48" fill="#fb923c" font-size="15" font-weight="bold" text-anchor="middle" font-family="sans-serif">EKSOTERM (ΔH &lt; 0)</text>
+                            <!-- Gelas Eksoterm -->
+                            <path d="M 65,110 L 65,215 Q 65,225 75,225 L 143,225 Q 153,225 153,215 L 153,110" fill="none" stroke="#cbd5e1" stroke-width="4" />
+                            <rect x="68" y="145" width="82" height="77" fill="rgba(249,115,22,0.45)" rx="4" />
+                            <text x="109" y="190" fill="#ffedd5" font-size="14" font-weight="bold" text-anchor="middle" font-family="sans-serif">T Naik 🔥</text>
+                            <!-- Panah Kalor Keluar -->
+                            <path d="M 62,175 L 35,175 M 43,168 L 35,175 L 43,182" stroke="#f97316" stroke-width="3" fill="none" />
+                            <path d="M 156,175 L 183,175 M 175,168 L 183,175 L 175,182" stroke="#f97316" stroke-width="3" fill="none" />
+                            <text x="109" y="255" fill="#fed7aa" font-size="11.5" text-anchor="middle" font-family="sans-serif">Kalor dilepas ke lingkungan</text>
+                            <text x="109" y="274" fill="#94a3b8" font-size="11" text-anchor="middle" font-family="sans-serif">Contoh: NaOH, CaCl₂</text>
+
+                            <!-- Kanan: Endoterm -->
+                            <rect x="220" y="20" width="182" height="270" rx="10" fill="#1e293b" stroke="#38bdf8" stroke-width="2" />
+                            <text x="311" y="48" fill="#38bdf8" font-size="15" font-weight="bold" text-anchor="middle" font-family="sans-serif">ENDOTERM (ΔH &gt; 0)</text>
+                            <!-- Gelas Endoterm -->
+                            <path d="M 267,110 L 267,215 Q 267,225 277,225 L 345,225 Q 355,225 355,215 L 355,110" fill="none" stroke="#cbd5e1" stroke-width="4" />
+                            <rect x="270" y="145" width="82" height="77" fill="rgba(56,189,248,0.4)" rx="4" />
+                            <text x="311" y="190" fill="#e0f2fe" font-size="14" font-weight="bold" text-anchor="middle" font-family="sans-serif">T Turun ❄️</text>
+                            <!-- Panah Kalor Masuk -->
+                            <path d="M 237,175 L 264,175 M 256,168 L 264,175 L 256,182" stroke="#38bdf8" stroke-width="3" fill="none" />
+                            <path d="M 385,175 L 358,175 M 366,168 L 358,175 L 366,182" stroke="#38bdf8" stroke-width="3" fill="none" />
+                            <text x="311" y="255" fill="#bae6fd" font-size="11.5" text-anchor="middle" font-family="sans-serif">Kalor diserap dari lingkungan</text>
+                            <text x="311" y="274" fill="#94a3b8" font-size="11" text-anchor="middle" font-family="sans-serif">Contoh: NH₄NO₃, Urea</text>
+                        </svg>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 2: TEORI -->
+            <div id="tab-teori" class="tab-content">
+                <h2 class="shrink-0 text-3xl font-bold text-white mb-5 border-b border-slate-600 pb-2">Kajian Teori: Kalorimetri</h2>
+                <div class="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-2 gap-6 overflow-y-auto scrollable-area pr-1">
+                    <div class="glass-panel p-6 rounded-xl shadow-lg space-y-4">
+                        <h3 class="text-xl font-bold text-orange-300">Prinsip Kerja Kalorimeter Sederhana</h3>
+                        <p class="text-base leading-relaxed text-slate-300">
+                            <strong>Kalorimetri</strong> adalah metode pengukuran kalor yang dilepas atau diserap dalam suatu reaksi kimia menggunakan alat <strong>kalorimeter</strong>. Pada kalorimeter cangkir kopi (<em>coffee-cup calorimeter</em>), tekanan dijaga tetap sehingga kalor reaksi sama dengan perubahan entalpi (&Delta;H).
+                        </p>
+                        <ul class="space-y-3 text-sm md:text-base">
+                            <li class="bg-slate-800/60 p-3 rounded-lg border-l-4 border-orange-500">
+                                <strong class="text-orange-400">Reaksi Eksoterm (&Delta;H &lt; 0):</strong> Sistem melepaskan kalor ke larutan (lingkungan) sehingga suhu larutan <strong>naik</strong> (&Delta;T &gt; 0).
+                            </li>
+                            <li class="bg-slate-800/60 p-3 rounded-lg border-l-4 border-sky-400">
+                                <strong class="text-sky-400">Reaksi Endoterm (&Delta;H &gt; 0):</strong> Sistem menyerap kalor dari larutan (lingkungan) sehingga suhu larutan <strong>turun</strong> (&Delta;T &lt; 0).
+                            </li>
+                            <li class="bg-slate-800/60 p-3 rounded-lg border-l-4 border-emerald-400">
+                                <strong class="text-emerald-400">Asas Kekekalan Energi:</strong> Kalor yang diserap wadah <em>styrofoam</em> dianggap dapat diabaikan, sehingga <em>q</em><sub>reaksi</sub> + <em>q</em><sub>larutan</sub> = 0 atau <em>q</em><sub>reaksi</sub> = &minus;<em>q</em><sub>larutan</sub>.
+                            </li>
+                        </ul>
+                    </div>
+
+                    <div class="glass-panel p-6 rounded-xl shadow-lg flex flex-col gap-4">
+                        <h3 class="text-xl font-bold text-amber-300">Persamaan &amp; Data Konstanta</h3>
+                        <div class="bg-slate-900/90 p-4 rounded-xl border border-slate-600 text-center space-y-2 font-mono">
+                            <p class="text-xl text-white">q<sub>larutan</sub> = m · c · &Delta;T</p>
+                            <p class="text-lg text-amber-300">q<sub>reaksi</sub> = &minus;q<sub>larutan</sub></p>
+                            <p class="text-xl text-emerald-400">&Delta;H = q<sub>reaksi</sub> / n</p>
+                        </div>
+                        <div class="text-xs sm:text-sm text-slate-300 bg-slate-800/70 p-3 rounded-lg border border-slate-600 space-y-1">
+                            <p>• <strong><em>m</em></strong> = massa total larutan (<em>m</em><sub>air</sub> + <em>m</em><sub>zat</sub>) dalam gram (&rho;<sub>air</sub> = 1 g/mL)</p>
+                            <p>• <strong><em>c</em></strong> = kalor jenis larutan = 4,18 J/g&deg;C</p>
+                            <p>• <strong>&Delta;T</strong> = <em>T</em><sub>akhir</sub> &minus; <em>T</em><sub>awal</sub> (<em>T</em><sub>awal</sub> = 25,0 &deg;C)</p>
+                            <p>• <strong><em>n</em></strong> = jumlah mol zat terlarut (<em>n</em> = massa / <em>M</em><sub>r</sub>)</p>
+                        </div>
+                        <div class="bg-slate-800/80 p-3 rounded-lg border border-slate-600 text-sm">
+                            <strong class="text-sky-300 block mb-1.5 border-b border-slate-700 pb-1">Data Massa Molar (<em>M</em><sub>r</sub>) Zat Uji:</strong>
+                            <div class="grid grid-cols-2 gap-x-4 gap-y-1 font-mono text-xs sm:text-sm">
+                                <span>NaOH : 40 g/mol</span>
+                                <span>CaCl<sub>2</sub> : 111 g/mol</span>
+                                <span>NH<sub>4</sub>NO<sub>3</sub> : 80 g/mol</span>
+                                <span>Urea : 60 g/mol</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 3: PROSEDUR -->
+            <div id="tab-prosedur" class="tab-content">
+                <h2 class="shrink-0 text-3xl font-bold text-white mb-5 border-b border-slate-600 pb-2">Prosedur Eksperimen</h2>
+                <div class="flex-1 min-h-0 overflow-y-auto scrollable-area glass-panel p-6 rounded-xl shadow-lg max-w-5xl">
+                    <ol class="list-decimal list-inside space-y-4 ml-3 text-base md:text-lg leading-relaxed">
+                        <li>Pelajari prinsip reaksi eksoterm, endoterm, dan rumus kalorimetri pada tab <strong>Tujuan</strong> dan <strong>Teori</strong>.</li>
+                        <li>Masuk ke tab <strong>Simulasi</strong>. Pilih salah satu zat padat yang akan diuji (NaOH, CaCl<sub>2</sub>, NH<sub>4</sub>NO<sub>3</sub>, atau Urea).</li>
+                        <li>Atur <strong>Massa Zat (gram)</strong> dan <strong>Volume Air (mL)</strong> menggunakan penggeser (<em>slider</em>) pada panel kontrol sebelah kiri.</li>
+                        <li>Klik tombol <strong>LARUTKAN &amp; ADUK</strong>. Amati proses pelarutan, perubahan warna rona larutan, pergerakan termometer, serta kurva grafik suhu terhadap waktu.</li>
+                        <li>Selesaikan <strong>2 Misi Medis Darurat</strong> pada tab Simulasi:
+                            <ul class="list-disc list-inside ml-6 mt-1 text-base text-amber-200 space-y-1">
+                                <li><strong>Misi Kompres Dingin (<em>Cold Pack</em>):</strong> Capai suhu akhir &le; 15,0 &deg;C untuk kompres cedera atlet.</li>
+                                <li><strong>Misi Kompres Panas (<em>Hot Pack</em>):</strong> Capai suhu akhir &ge; 45,0 &deg;C untuk penghangat pendaki gunung.</li>
+                            </ul>
+                        </li>
+                        <li>Catat data hasil percobaan ke dalam tab <strong>LKPD</strong>, hitung nilai &Delta;H (kJ/mol), lalu cetak laporan dalam format <strong>PDF</strong>.</li>
+                        <li>Uji pemahaman Anda pada tab <strong>Tantangan</strong> dan raih skor sempurna <strong>100</strong> untuk mencetak <strong>Sertifikat Penghargaan</strong>!</li>
+                    </ol>
+                </div>
+            </div>
+
+            <!-- TAB 4: SIMULASI -->
+            <div id="tab-simulasi" class="tab-content p-0">
+                <div class="flex-1 min-h-0 flex flex-col lg:flex-row h-full w-full gap-4">
+
+                    <!-- Panel Kontrol (Kiri) -->
+                    <div class="w-full lg:w-[34%] bg-slate-800/90 p-4 border border-slate-600 flex flex-col gap-3.5 shadow-2xl z-20 rounded-xl overflow-y-auto scrollable-area">
+                        <h3 class="text-lg font-bold text-center text-white border-b border-slate-600 pb-2">🎛️ Panel Kontrol Kalorimeter</h3>
+
+                        <!-- Pilih Zat -->
+                        <div class="flex flex-col gap-1.5">
+                            <label class="text-xs font-bold uppercase tracking-wider text-amber-300">Pilih Zat Padat Uji</label>
+                            <select id="select-zat" class="bg-slate-700 text-white p-2.5 rounded-lg border border-slate-500 outline-none focus:border-orange-400 font-semibold text-sm btn-interactive">
+                                <option value="naoh">Natrium Hidroksida (NaOH) — Mr 40</option>
+                                <option value="cacl2">Kalsium Klorida (CaCl₂) — Mr 111</option>
+                                <option value="nh4no3">Amonium Nitrat (NH₄NO₃) — Mr 80</option>
+                                <option value="urea">Urea / CO(NH₂)₂ — Mr 60</option>
+                            </select>
+                        </div>
+
+                        <!-- Slider Massa Zat -->
+                        <div class="bg-slate-900/60 p-3 rounded-lg border border-slate-700">
+                            <div class="flex justify-between items-center mb-1.5">
+                                <label class="text-xs font-bold text-slate-300 uppercase">Massa Zat Padat</label>
+                                <span id="val-massa" class="text-sm font-mono font-bold text-amber-300 bg-slate-800 px-2 py-0.5 rounded">10 g</span>
+                            </div>
+                            <input type="range" id="slider-massa" min="2" max="20" step="1" value="10" class="btn-interactive">
+                            <div class="flex justify-between text-[11px] text-slate-400 mt-1"><span>2 g</span><span>20 g</span></div>
+                        </div>
+
+                        <!-- Slider Volume Air -->
+                        <div class="bg-slate-900/60 p-3 rounded-lg border border-slate-700">
+                            <div class="flex justify-between items-center mb-1.5">
+                                <label class="text-xs font-bold text-sky-300 uppercase">Volume Air (T₀ = 25,0°C)</label>
+                                <span id="val-vol" class="text-sm font-mono font-bold text-sky-300 bg-slate-800 px-2 py-0.5 rounded">100 mL</span>
+                            </div>
+                            <input type="range" id="slider-vol" min="50" max="200" step="10" value="100" class="btn-interactive">
+                            <div class="flex justify-between text-[11px] text-slate-400 mt-1"><span>50 mL</span><span>200 mL</span></div>
+                        </div>
+
+                        <!-- Tracker Misi Medis -->
+                        <div class="bg-slate-900/70 p-3 rounded-lg border border-slate-700 space-y-2">
+                            <div class="text-xs font-bold text-slate-400 uppercase tracking-wider">🎯 Misi Medis Darurat</div>
+                            <div id="mission-cold" class="flex items-center justify-between text-xs bg-slate-800 px-2.5 py-1.5 rounded border border-slate-600">
+                                <span>❄️ Cold Pack (T ≤ 15,0°C)</span>
+                                <span id="mission-cold-status" class="text-slate-400 font-bold">Belum</span>
+                            </div>
+                            <div id="mission-hot" class="flex items-center justify-between text-xs bg-slate-800 px-2.5 py-1.5 rounded border border-slate-600">
+                                <span>🔥 Hot Pack (T ≥ 45,0°C)</span>
+                                <span id="mission-hot-status" class="text-slate-400 font-bold">Belum</span>
+                            </div>
+                        </div>
+
+                        <!-- Tombol Aksi -->
+                        <div class="mt-auto flex flex-col gap-2 pt-2 border-t border-slate-700">
+                            <button id="btn-larutkan" class="w-full bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-400 hover:to-amber-400 text-slate-950 font-extrabold py-2.5 rounded-lg shadow-lg btn-interactive border border-amber-300 text-sm tracking-wide">
+                                🧪 LARUTKAN &amp; ADUK
+                            </button>
+                            <button id="btn-reset-sim" class="w-full bg-slate-600 hover:bg-slate-500 text-white font-bold py-2 rounded-lg shadow btn-interactive border border-slate-500 text-sm">
+                                RESET KALORIMETER
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Area Visualisasi Kalorimeter & Grafik (Kanan) -->
+                    <div class="w-full lg:w-[66%] relative bg-slate-900 rounded-xl border border-slate-700 overflow-hidden shadow-inner flex flex-col md:flex-row">
+                        <!-- Grid Latar -->
+                        <div class="absolute inset-0 opacity-10 pointer-events-none" style="background-image: linear-gradient(#334155 1px, transparent 1px), linear-gradient(90deg, #334155 1px, transparent 1px); background-size: 24px 24px;"></div>
+
+                        <!-- Popup Pencapaian -->
+                        <div id="achievement-popup" class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 bg-gradient-to-b from-amber-300 to-orange-500 text-slate-950 p-6 rounded-2xl shadow-[0_0_50px_rgba(249,115,22,0.85)] z-50 flex flex-col items-center gap-2 opacity-0 pointer-events-none transition-all duration-500 scale-50 border-4 border-amber-100 max-w-sm text-center">
+                            <div id="ach-icon" class="text-5xl animate-bounce">🏆</div>
+                            <h3 id="ach-title" class="text-xl font-extrabold uppercase tracking-wider">Misi Tercapai!</h3>
+                            <p id="ach-desc" class="text-sm font-bold">Anda berhasil merancang perangkat termal darurat!</p>
+                        </div>
+
+                        <!-- Kolom Kiri Canvas: Kalorimeter SVG -->
+                        <div class="relative flex-1 flex flex-col items-center justify-center p-4 z-10 min-h-[300px]">
+                            <!-- Badge Status Reaksi -->
+                            <div id="sim-badge" class="mb-2 px-4 py-1.5 rounded-full text-xs sm:text-sm font-bold bg-slate-800 text-slate-300 border border-slate-600 transition-all duration-300">
+                                Siap diuji • Suhu Awal: 25,0 °C
+                            </div>
+
+                            <!-- SVG Kalorimeter -->
+                            <svg viewBox="0 0 360 390" class="w-full max-w-[330px] h-auto drop-shadow-2xl">
+                                <defs>
+                                    <linearGradient id="styroGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                                        <stop offset="0%" stop-color="#cbd5e1" />
+                                        <stop offset="35%" stop-color="#f8fafc" />
+                                        <stop offset="100%" stop-color="#94a3b8" />
+                                    </linearGradient>
+                                    <filter id="glowTemp" x="-30%" y="-30%" width="160%" height="160%">
+                                        <feGaussianBlur stdDeviation="3" result="blur" />
+                                        <feMerge>
+                                            <feMergeNode in="blur" />
+                                            <feMergeNode in="SourceGraphic" />
+                                        </feMerge>
+                                    </filter>
+                                </defs>
+
+                                <!-- Efek Uap / Dingin di atas Tutup -->
+                                <g id="thermal-vapor" opacity="0" class="transition-opacity duration-500">
+                                    <path d="M 135,105 Q 125,85 138,70" fill="none" stroke="#fb923c" stroke-width="3" stroke-linecap="round" class="steam-anim" />
+                                    <path d="M 180,100 Q 190,80 176,62" fill="none" stroke="#fb923c" stroke-width="3" stroke-linecap="round" class="steam-anim" style="animation-delay:0.4s" />
+                                    <path d="M 225,105 Q 235,85 222,70" fill="none" stroke="#fb923c" stroke-width="3" stroke-linecap="round" class="steam-anim" style="animation-delay:0.8s" />
+                                </g>
+
+                                <!-- Beaker Kaca Pelindung Luar -->
+                                <path d="M 62,145 L 62,350 Q 62,366 78,366 L 282,366 Q 298,366 298,350 L 298,145" fill="none" stroke="#64748b" stroke-width="5" opacity="0.55" />
+
+                                <!-- Cangkir Styrofoam -->
+                                <path d="M 76,135 L 96,342 Q 98,354 112,354 L 248,354 Q 262,354 264,342 L 284,135 Z" fill="url(#styroGrad)" />
+
+                                <!-- Jendela Potongan Melintang Larutan -->
+                                <clipPath id="liquidClip">
+                                    <path d="M 102,165 L 112,332 Q 114,342 126,342 L 234,342 Q 246,342 248,332 L 258,165 Z" />
+                                </clipPath>
+                                <path d="M 102,165 L 112,332 Q 114,342 126,342 L 234,342 Q 246,342 248,332 L 258,165 Z" fill="#0f172a" opacity="0.85" />
+
+                                <!-- Cairan (Level dinamis berdasarkan volume air) -->
+                                <g clip-path="url(#liquidClip)">
+                                    <rect id="liquid-rect" x="95" y="235" width="170" height="120" fill="#38bdf8" opacity="0.65" class="transition-all duration-700" />
+                                    <!-- Partikel Padatan yang Larut -->
+                                    <g id="solid-particles"></g>
+                                </g>
+
+                                <!-- Tutup Kalorimeter -->
+                                <rect x="68" y="122" width="224" height="20" rx="6" fill="#334155" stroke="#94a3b8" stroke-width="2" />
+
+                                <!-- Pengaduk (Stirrer) -->
+                                <g id="stirrer-group">
+                                    <line x1="215" y1="70" x2="215" y2="305" stroke="#e2e8f0" stroke-width="5" stroke-linecap="round" />
+                                    <ellipse cx="215" cy="305" rx="22" ry="6" fill="none" stroke="#e2e8f0" stroke-width="4" />
+                                    <rect x="202" y="58" width="26" height="14" rx="4" fill="#94a3b8" />
+                                </g>
+
+                                <!-- Termometer -->
+                                <rect x="148" y="54" width="14" height="260" rx="7" fill="#f8fafc" stroke="#475569" stroke-width="2" />
+                                <!-- Kolom Cairan Termometer -->
+                                <rect id="thermo-mercury" x="152" y="195" width="6" height="118" rx="3" fill="#38bdf8" class="transition-all duration-300" />
+                                <circle id="thermo-bulb" cx="155" cy="316" r="10" fill="#38bdf8" filter="url(#glowTemp)" />
+
+                                <!-- Layar Digital Termometer di Atas -->
+                                <rect x="88" y="8" width="134" height="44" rx="10" fill="#020617" stroke="#64748b" stroke-width="2.5" />
+                                <text id="svg-temp-text" x="155" y="37" fill="#4ade80" font-family="monospace" font-size="22" font-weight="bold" text-anchor="middle">25.0 °C</text>
+
+                                <!-- Label Wadah -->
+                                <text x="180" y="382" fill="#94a3b8" font-size="12" font-weight="bold" text-anchor="middle" font-family="sans-serif">KALORIMETER SEDERHANA (TEKANAN TETAP)</text>
+                            </svg>
+                        </div>
+
+                        <!-- Kolom Kanan Canvas: Data Readout & Grafik Suhu Real-Time -->
+                        <div class="w-full md:w-[46%] bg-slate-950/60 border-t md:border-t-0 md:border-l border-slate-700/80 p-4 flex flex-col gap-3 z-10 overflow-y-auto scrollable-area">
+                            <h4 class="text-sm font-bold text-slate-300 uppercase tracking-wider border-b border-slate-700 pb-1.5">📊 Data Pengamatan Real-Time</h4>
+
+                            <!-- Kartu Angka Kunci -->
+                            <div class="grid grid-cols-2 gap-2.5">
+                                <div class="bg-slate-800/90 p-2.5 rounded-lg border border-slate-700">
+                                    <span class="block text-[11px] text-slate-400">Suhu Awal (T₁)</span>
+                                    <span class="font-mono text-lg font-bold text-slate-200">25,0 °C</span>
+                                </div>
+                                <div class="bg-slate-800/90 p-2.5 rounded-lg border border-slate-700">
+                                    <span class="block text-[11px] text-slate-400">Suhu Akhir (T₂)</span>
+                                    <span id="read-t2" class="font-mono text-lg font-bold text-emerald-400">25,0 °C</span>
+                                </div>
+                                <div class="bg-slate-800/90 p-2.5 rounded-lg border border-slate-700">
+                                    <span class="block text-[11px] text-slate-400">Perubahan (ΔT)</span>
+                                    <span id="read-dt" class="font-mono text-lg font-bold text-amber-300">0,0 °C</span>
+                                </div>
+                                <div class="bg-slate-800/90 p-2.5 rounded-lg border border-slate-700">
+                                    <span class="block text-[11px] text-slate-400">Massa Total (m)</span>
+                                    <span id="read-mtot" class="font-mono text-lg font-bold text-sky-300">110 g</span>
+                                </div>
+                            </div>
+
+                            <!-- Info Kalor & Jenis Reaksi -->
+                            <div class="bg-slate-800/80 p-3 rounded-lg border border-slate-700 space-y-1.5 text-xs sm:text-sm">
+                                <div class="flex justify-between">
+                                    <span class="text-slate-400">Jumlah Mol (n):</span>
+                                    <span id="read-mol" class="font-mono font-bold text-white">0,250 mol</span>
+                                </div>
+                                <div class="flex justify-between">
+                                    <span class="text-slate-400">Kalor Larutan (q<sub>lar</sub>):</span>
+                                    <span id="read-qlar" class="font-mono font-bold text-amber-300">0,00 kJ</span>
+                                </div>
+                                <div class="flex justify-between">
+                                    <span class="text-slate-400">Jenis Reaksi:</span>
+                                    <span id="read-jenis" class="font-bold text-slate-300">-</span>
+                                </div>
+                            </div>
+
+                            <!-- Grafik Suhu vs Waktu -->
+                            <div class="flex-1 min-h-[155px] bg-slate-900 rounded-lg border border-slate-700 p-2 flex flex-col">
+                                <span class="text-[11px] font-bold text-slate-400 mb-1">Grafik Suhu (°C) vs Waktu (detik)</span>
+                                <div class="relative flex-1 w-full">
+                                    <canvas id="temp-chart" class="w-full h-full block"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 5: LKPD -->
+            <div id="tab-lkpd" class="tab-content">
+                <h2 class="shrink-0 text-3xl font-bold text-white mb-5 border-b border-slate-600 pb-2">Lembar Kerja Peserta Didik (LKPD)</h2>
+
+                <div class="flex-1 min-h-0 flex flex-col gap-5 overflow-y-auto scrollable-area pr-2 pb-6">
+                    <!-- Identitas Kelompok -->
+                    <div class="glass-panel p-5 rounded-xl shadow-lg">
+                        <label class="block text-base font-bold text-slate-200 mb-2">Nama Kelompok / Anggota:</label>
+                        <input type="text" id="lkpd-kelompok" class="w-full bg-slate-700 text-white px-4 py-2.5 rounded-lg border border-slate-500 focus:border-orange-400 outline-none placeholder-slate-400" placeholder="Misal: Kelompok 1 - Ani, Budi, Citra, Dimas...">
+                    </div>
+
+                    <!-- Tabel Pengamatan -->
+                    <div class="glass-panel p-5 rounded-xl shadow-lg">
+                        <h3 class="text-xl font-bold text-amber-300 mb-2 border-b border-slate-600 pb-2">A. Tabel Data Pengamatan &amp; Perhitungan</h3>
+                        <p class="text-sm text-slate-300 mb-3">Lakukan percobaan pada simulasi dengan <strong>Volume Air = 100 mL</strong> (<em>T</em><sub>1</sub> = 25,0 &deg;C, <em>c</em> = 4,18 J/g&deg;C), lalu lengkapi tabel berikut:</p>
+                        <div class="overflow-x-auto rounded-lg border border-slate-500">
+                            <table class="w-full text-sm text-center text-slate-200 border-collapse">
+                                <thead class="bg-slate-800 font-bold border-b border-slate-500">
+                                    <tr>
+                                        <th class="px-2 py-3 border-r border-slate-500">Zat Padat</th>
+                                        <th class="px-2 py-3 border-r border-slate-500">Massa (g)</th>
+                                        <th class="px-2 py-3 border-r border-slate-500">T₂ (°C)</th>
+                                        <th class="px-2 py-3 border-r border-slate-500">ΔT (°C)</th>
+                                        <th class="px-2 py-3 border-r border-slate-500">Jenis Reaksi</th>
+                                        <th class="px-2 py-3">ΔH (kJ/mol)</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr class="bg-slate-700 border-b border-slate-500">
+                                        <td class="p-2 border-r border-slate-500 font-semibold">NaOH (Mr 40)</td>
+                                        <td class="p-0 border-r border-slate-500"><input type="text" class="w-full bg-transparent px-2 py-2.5 text-center outline-none focus:bg-slate-600 lkpd-cell" value="10"></td>
+                                        <td class="p-0 border-r border-slate-500"><input type="text" class="w-full bg-transparent px-2 py-2.5 text-center outline-none focus:bg-slate-600 lkpd-cell" placeholder="..."></td>
+                                        <td class="p-0 border-r border-slate-500"><input type="text" class="w-full bg-transparent px-2 py-2.5 text-center outline-none focus:bg-slate-600 lkpd-cell" placeholder="..."></td>
+                                        <td class="p-0 border-r border-slate-500"><input type="text" class="w-full bg-transparent px-2 py-2.5 text-center outline-none focus:bg-slate-600 lkpd-cell" placeholder="Ekso/Endo"></td>
+                                        <td class="p-0"><input type="text" class="w-full bg-transparent px-2 py-2.5 text-center outline-none focus:bg-slate-600 lkpd-cell" placeholder="..."></td>
+                                    </tr>
+                                    <tr class="bg-slate-700 border-b border-slate-500">
+                                        <td class="p-2 border-r border-slate-500 font-semibold">CaCl₂ (Mr 111)</td>
+                                        <td class="p-0 border-r border-slate-500"><input type="text" class="w-full bg-transparent px-2 py-2.5 text-center outline-none focus:bg-slate-600 lkpd-cell" value="10"></td>
+                                        <td class="p-0 border-r border-slate-500"><input type="text" class="w-full bg-transparent px-2 py-2.5 text-center outline-none focus:bg-slate-600 lkpd-cell" placeholder="..."></td>
+                                        <td class="p-0 border-r border-slate-500"><input type="text" class="w-full bg-transparent px-2 py-2.5 text-center outline-none focus:bg-slate-600 lkpd-cell" placeholder="..."></td>
+                                        <td class="p-0 border-r border-slate-500"><input type="text" class="w-full bg-transparent px-2 py-2.5 text-center outline-none focus:bg-slate-600 lkpd-cell" placeholder="Ekso/Endo"></td>
+                                        <td class="p-0"><input type="text" class="w-full bg-transparent px-2 py-2.5 text-center outline-none focus:bg-slate-600 lkpd-cell" placeholder="..."></td>
+                                    </tr>
+                                    <tr class="bg-slate-700 border-b border-slate-500">
+                                        <td class="p-2 border-r border-slate-500 font-semibold">NH₄NO₃ (Mr 80)</td>
+                                        <td class="p-0 border-r border-slate-500"><input type="text" class="w-full bg-transparent px-2 py-2.5 text-center outline-none focus:bg-slate-600 lkpd-cell" value="15"></td>
+                                        <td class="p-0 border-r border-slate-500"><input type="text" class="w-full bg-transparent px-2 py-2.5 text-center outline-none focus:bg-slate-600 lkpd-cell" placeholder="..."></td>
+                                        <td class="p-0 border-r border-slate-500"><input type="text" class="w-full bg-transparent px-2 py-2.5 text-center outline-none focus:bg-slate-600 lkpd-cell" placeholder="..."></td>
+                                        <td class="p-0 border-r border-slate-500"><input type="text" class="w-full bg-transparent px-2 py-2.5 text-center outline-none focus:bg-slate-600 lkpd-cell" placeholder="Ekso/Endo"></td>
+                                        <td class="p-0"><input type="text" class="w-full bg-transparent px-2 py-2.5 text-center outline-none focus:bg-slate-600 lkpd-cell" placeholder="..."></td>
+                                    </tr>
+                                    <tr class="bg-slate-700">
+                                        <td class="p-2 border-r border-slate-500 font-semibold">Urea (Mr 60)</td>
+                                        <td class="p-0 border-r border-slate-500"><input type="text" class="w-full bg-transparent px-2 py-2.5 text-center outline-none focus:bg-slate-600 lkpd-cell" value="15"></td>
+                                        <td class="p-0 border-r border-slate-500"><input type="text" class="w-full bg-transparent px-2 py-2.5 text-center outline-none focus:bg-slate-600 lkpd-cell" placeholder="..."></td>
+                                        <td class="p-0 border-r border-slate-500"><input type="text" class="w-full bg-transparent px-2 py-2.5 text-center outline-none focus:bg-slate-600 lkpd-cell" placeholder="..."></td>
+                                        <td class="p-0 border-r border-slate-500"><input type="text" class="w-full bg-transparent px-2 py-2.5 text-center outline-none focus:bg-slate-600 lkpd-cell" placeholder="Ekso/Endo"></td>
+                                        <td class="p-0"><input type="text" class="w-full bg-transparent px-2 py-2.5 text-center outline-none focus:bg-slate-600 lkpd-cell" placeholder="..."></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Soal Analisis -->
+                    <div class="glass-panel p-5 rounded-xl shadow-lg space-y-4">
+                        <h3 class="text-xl font-bold text-amber-300 border-b border-slate-600 pb-2">B. Analisis dan Kesimpulan</h3>
+                        <div>
+                            <label class="block text-sm md:text-base font-semibold mb-1.5">1. Kelompokkan keempat zat uji ke dalam reaksi eksoterm dan endoterm. Apa ciri utama yang membedakannya pada termometer?</label>
+                            <textarea id="esai-1" class="w-full bg-slate-700 text-white p-3 rounded border border-slate-500 focus:border-orange-400 outline-none h-20 text-sm md:text-base resize-none" placeholder="Ketik jawaban Anda..."></textarea>
+                        </div>
+                        <div>
+                            <label class="block text-sm md:text-base font-semibold mb-1.5">2. Mengapa tanda aljabar <em>q</em><sub>reaksi</sub> berlawanan dengan <em>q</em><sub>larutan</sub> (<em>q</em><sub>reaksi</sub> = &minus;<em>q</em><sub>larutan</sub>)?</label>
+                            <textarea id="esai-2" class="w-full bg-slate-700 text-white p-3 rounded border border-slate-500 focus:border-orange-400 outline-none h-20 text-sm md:text-base resize-none" placeholder="Ketik jawaban Anda..."></textarea>
+                        </div>
+                        <div>
+                            <label class="block text-sm md:text-base font-semibold mb-1.5">3. Bagaimana pengaruh penambahan massa zat terhadap besar perubahan suhu (&Delta;T), dan apakah nilai &Delta;H molarnya ikut berubah?</label>
+                            <textarea id="esai-3" class="w-full bg-slate-700 text-white p-3 rounded border border-slate-500 focus:border-orange-400 outline-none h-20 text-sm md:text-base resize-none" placeholder="Ketik jawaban Anda..."></textarea>
+                        </div>
+                        <div>
+                            <label class="block text-sm md:text-base font-semibold mb-1.5">4. Zat apa yang paling tepat digunakan sebagai bahan kompres dingin instan (<em>instant cold pack</em>) medis, serta berapa massa zat dan volume air yang Anda gunakan untuk mencapai suhu &le; 15,0 &deg;C?</label>
+                            <textarea id="esai-4" class="w-full bg-slate-700 text-white p-3 rounded border border-slate-500 focus:border-orange-400 outline-none h-20 text-sm md:text-base resize-none" placeholder="Ketik jawaban Anda..."></textarea>
+                        </div>
+                        <div>
+                            <label class="block text-sm md:text-base font-semibold mb-1.5">5. Zat apa yang paling efektif untuk kompres panas darurat (<em>hot pack</em>) bersuhu &ge; 45,0 &deg;C, dan tuliskan persamaan termokimia pelarutannya!</label>
+                            <textarea id="esai-5" class="w-full bg-slate-700 text-white p-3 rounded border border-slate-500 focus:border-orange-400 outline-none h-20 text-sm md:text-base resize-none" placeholder="Ketik jawaban Anda..."></textarea>
+                        </div>
+                    </div>
+
+                    <!-- Tombol Cetak LKPD -->
+                    <div class="flex flex-col items-center">
+                        <button onclick="printLKPD()" class="bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-400 hover:to-green-500 text-white font-bold py-3.5 px-10 rounded-full shadow-[0_0_15px_rgba(16,185,129,0.5)] border-2 border-emerald-300 transition-all transform hover:scale-105 active:scale-95 flex items-center gap-3 text-base md:text-lg btn-interactive">
+                            <span class="text-xl">🖨️</span> CETAK LAPORAN PDF
+                        </button>
+                        <div id="lkpd-feedback" class="mt-3 w-full max-w-md hidden rounded-lg p-3 text-center font-bold text-sm border"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 6: TANTANGAN -->
+            <div id="tab-tantangan" class="tab-content">
+                <h2 class="shrink-0 text-3xl font-bold text-white mb-5 border-b border-slate-600 pb-2 flex justify-between items-center">
+                    Tantangan Kuis Kalorimetri
+                    <span id="quiz-score-badge" class="hidden text-lg bg-green-600 px-4 py-1 rounded-full shadow-lg">Nilai: 100</span>
+                </h2>
+
+                <div class="flex-1 min-h-0 glass-panel p-6 rounded-xl shadow-lg overflow-y-auto scrollable-area">
+                    <form id="quiz-form" class="space-y-5 max-w-4xl mx-auto text-base">
+                        <!-- Soal 1 -->
+                        <div class="bg-slate-800/80 p-5 rounded-lg border border-slate-600">
+                            <p class="font-semibold text-white mb-3">1. Ketika padatan NH₄NO₃ dilarutkan ke dalam air di dalam kalorimeter, suhu air turun dari 25°C menjadi 15°C. Pernyataan yang benar adalah...</p>
+                            <div class="flex flex-col gap-2 ml-3 text-slate-300">
+                                <label class="flex items-center gap-2 cursor-pointer btn-interactive"><input type="radio" name="q1" value="a" class="w-4 h-4"> A. Reaksi bersifat eksoterm karena melepas kalor ke lingkungan</label>
+                                <label class="flex items-center gap-2 cursor-pointer btn-interactive"><input type="radio" name="q1" value="b" class="w-4 h-4"> B. Reaksi bersifat endoterm karena sistem menyerap kalor dari larutan (ΔH &gt; 0)</label>
+                                <label class="flex items-center gap-2 cursor-pointer btn-interactive"><input type="radio" name="q1" value="c" class="w-4 h-4"> C. Entalpi produk lebih kecil daripada entalpi pereaksi</label>
+                                <label class="flex items-center gap-2 cursor-pointer btn-interactive"><input type="radio" name="q1" value="d" class="w-4 h-4"> D. Nilai perubahan entalpi pelarutannya bertanda negatif (ΔH &lt; 0)</label>
+                            </div>
+                        </div>
+
+                        <!-- Soal 2 -->
+                        <div class="bg-slate-800/80 p-5 rounded-lg border border-slate-600">
+                            <p class="font-semibold text-white mb-3">2. Dalam suatu percobaan kalorimetri, 100 g larutan mengalami kenaikan suhu sebesar 10°C. Jika kalor jenis larutan c = 4,2 J/g°C, maka besar kalor yang diserap larutan (q<sub>larutan</sub>) adalah...</p>
+                            <div class="flex flex-col gap-2 ml-3 text-slate-300">
+                                <label class="flex items-center gap-2 cursor-pointer btn-interactive"><input type="radio" name="q2" value="a" class="w-4 h-4"> A. 420 J</label>
+                                <label class="flex items-center gap-2 cursor-pointer btn-interactive"><input type="radio" name="q2" value="b" class="w-4 h-4"> B. 2.100 J</label>
+                                <label class="flex items-center gap-2 cursor-pointer btn-interactive"><input type="radio" name="q2" value="c" class="w-4 h-4"> C. 4.200 J (4,2 kJ)</label>
+                                <label class="flex items-center gap-2 cursor-pointer btn-interactive"><input type="radio" name="q2" value="d" class="w-4 h-4"> D. 42.000 J (42 kJ)</label>
+                            </div>
+                        </div>
+
+                        <!-- Soal 3 -->
+                        <div class="bg-slate-800/80 p-5 rounded-lg border border-slate-600">
+                            <p class="font-semibold text-white mb-3">3. Sebanyak 0,1 mol NaOH dilarutkan dalam air hingga kalor reaksi yang dilepaskan sebesar 4,45 kJ. Besar perubahan entalpi pelarutan molar (ΔH) NaOH adalah...</p>
+                            <div class="flex flex-col gap-2 ml-3 text-slate-300">
+                                <label class="flex items-center gap-2 cursor-pointer btn-interactive"><input type="radio" name="q3" value="a" class="w-4 h-4"> A. +44,5 kJ/mol</label>
+                                <label class="flex items-center gap-2 cursor-pointer btn-interactive"><input type="radio" name="q3" value="b" class="w-4 h-4"> B. -44,5 kJ/mol</label>
+                                <label class="flex items-center gap-2 cursor-pointer btn-interactive"><input type="radio" name="q3" value="c" class="w-4 h-4"> C. -4,45 kJ/mol</label>
+                                <label class="flex items-center gap-2 cursor-pointer btn-interactive"><input type="radio" name="q3" value="d" class="w-4 h-4"> D. -0,445 kJ/mol</label>
+                            </div>
+                        </div>
+
+                        <!-- Soal 4 -->
+                        <div class="bg-slate-800/80 p-5 rounded-lg border border-slate-600">
+                            <p class="font-semibold text-white mb-3">4. Mengapa cangkir styrofoam sering digunakan dalam kalorimeter sederhana di laboratorium sekolah?</p>
+                            <div class="flex flex-col gap-2 ml-3 text-slate-300">
+                                <label class="flex items-center gap-2 cursor-pointer btn-interactive"><input type="radio" name="q4" value="a" class="w-4 h-4"> A. Karena styrofoam merupakan penghantar panas (konduktor) yang baik</label>
+                                <label class="flex items-center gap-2 cursor-pointer btn-interactive"><input type="radio" name="q4" value="b" class="w-4 h-4"> B. Karena styrofoam dapat mempercepat laju reaksi kimia</label>
+                                <label class="flex items-center gap-2 cursor-pointer btn-interactive"><input type="radio" name="q4" value="c" class="w-4 h-4"> C. Karena styrofoam merupakan isolator termal yang baik sehingga meminimalkan kebocoran kalor</label>
+                                <label class="flex items-center gap-2 cursor-pointer btn-interactive"><input type="radio" name="q4" value="d" class="w-4 h-4"> D. Karena styrofoam bereaksi dengan zat asam maupun basa</label>
+                            </div>
+                        </div>
+
+                        <!-- Soal 5 -->
+                        <div class="bg-slate-800/80 p-5 rounded-lg border border-slate-600">
+                            <p class="font-semibold text-white mb-3">5. Jika Anda diminta membuat kantong penghangat instan (<em>Hot Pack</em>) yang bekerja saat zat padat dicampur air, jenis reaksi dan contoh zat yang tepat adalah...</p>
+                            <div class="flex flex-col gap-2 ml-3 text-slate-300">
+                                <label class="flex items-center gap-2 cursor-pointer btn-interactive"><input type="radio" name="q5" value="a" class="w-4 h-4"> A. Reaksi eksoterm, menggunakan CaCl₂ atau NaOH</label>
+                                <label class="flex items-center gap-2 cursor-pointer btn-interactive"><input type="radio" name="q5" value="b" class="w-4 h-4"> B. Reaksi endoterm, menggunakan NH₄NO₃</label>
+                                <label class="flex items-center gap-2 cursor-pointer btn-interactive"><input type="radio" name="q5" value="c" class="w-4 h-4"> C. Reaksi endoterm, menggunakan Urea</label>
+                                <label class="flex items-center gap-2 cursor-pointer btn-interactive"><input type="radio" name="q5" value="d" class="w-4 h-4"> D. Reaksi netral tanpa perubahan entalpi</label>
+                            </div>
+                        </div>
+
+                        <div class="flex flex-col items-center pb-4">
+                            <button type="button" id="btn-submit-quiz" class="bg-orange-600 hover:bg-orange-500 text-white px-8 py-3 rounded-lg font-bold text-lg btn-interactive shadow-lg w-full max-w-md border border-orange-400">CEK SKOR</button>
+                            <div id="quiz-feedback" class="mt-5 w-full max-w-md hidden rounded-lg p-4 text-center font-bold text-base border"></div>
+                            <button type="button" id="btn-cetak-sertifikat" onclick="printSertifikat()" class="hidden mt-4 bg-gradient-to-r from-yellow-400 to-amber-500 hover:from-yellow-300 hover:to-amber-400 text-slate-950 font-extrabold py-3 px-8 rounded-full shadow-[0_0_20px_rgba(250,204,21,0.6)] border-2 border-yellow-200 transition-all transform hover:scale-105 active:scale-95 flex items-center gap-3 text-lg btn-interactive">
+                                <span class="text-2xl">🎓</span> CETAK SERTIFIKAT PENGHARGAAN
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- TAB 7: REFERENSI -->
+            <div id="tab-referensi" class="tab-content">
+                <h2 class="shrink-0 text-3xl font-bold text-white mb-5 border-b border-slate-600 pb-2">Referensi &amp; Daftar Pustaka</h2>
+                <div class="flex-1 min-h-0 glass-panel p-6 rounded-xl shadow-lg overflow-y-auto scrollable-area space-y-6">
+                    <div class="bg-slate-800 p-6 rounded-lg border border-slate-600 shadow-inner">
+                        <h3 class="text-xl font-bold text-orange-300 mb-3 border-b border-slate-700 pb-2">Sumber Materi</h3>
+                        <ul class="list-disc list-inside space-y-2.5 text-slate-300 text-base leading-relaxed">
+                            <li>Badan Standar, Kurikulum, dan Asesmen Pendidikan. 2025. <em>Panduan Mata Pelajaran Kimia Fase F SMA/MA</em>. Kementerian Pendidikan Dasar dan Menengah.</li>
+                            <li>Kementerian Pendidikan, Kebudayaan, Riset, dan Teknologi Republik Indonesia. (2023). <em>Buku Kimia untuk SMA/MA Kelas XI</em>. Jakarta: Pusat Perbukuan, Badan Standar, Kurikulum, dan Asesmen Pendidikan.</li>
+                            <li>Ramli, M., Saridewi, N., Budhi, T. M., &amp; Suhendar, A. 2022. <em>Kimia untuk SMA/MA Kelas XI</em>. Pusat Perbukuan, Badan Standar, Kurikulum, dan Asesmen Pendidikan, Kementerian Pendidikan, Kebudayaan, Riset, dan Teknologi.</li>
+                            <li>Sudarsono, U. 2023. <em>Kimia SMA/MA Kelas XI</em>. Erlangga.</li>
+                        </ul>
+                    </div>
+                    <div class="bg-slate-800 p-6 rounded-lg border border-slate-600 shadow-inner">
+                        <h3 class="text-xl font-bold text-sky-300 mb-3 border-b border-slate-700 pb-2">Sumber Aset Visual</h3>
+                        <ul class="list-disc list-inside space-y-2.5 text-slate-300 text-base leading-relaxed">
+                            <li>ChatGPT. 2026. <em>Splash screen</em>, Halaman identitas, <em>Thumbnail</em>. <span class="text-sky-400 font-mono cursor-default">https://chatgpt.com/</span></li>
+                            <li>Gemini. 2026. Pengembangan Aplikasi, ilustrasi gambar. <span class="text-sky-400 font-mono cursor-default">https://gemini.google.com/</span></li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 8: PENGEMBANG -->
+            <div id="tab-pengembang" class="tab-content">
+                <h2 class="shrink-0 text-3xl font-bold text-white mb-5 border-b border-slate-600 pb-2">Profil Pengembang</h2>
+                <div class="flex-1 min-h-0 flex items-center justify-center overflow-y-auto scrollable-area p-2">
+                    <div class="w-full max-w-4xl glass-panel rounded-2xl shadow-2xl border border-slate-600/80 p-8 md:p-10 relative overflow-hidden">
+                        <div class="absolute -top-24 -left-24 w-64 h-64 bg-orange-500/10 rounded-full blur-3xl pointer-events-none"></div>
+                        <div class="absolute -bottom-24 -right-24 w-64 h-64 bg-sky-500/10 rounded-full blur-3xl pointer-events-none"></div>
+
+                        <div class="relative z-10 flex flex-col md:flex-row items-center gap-8 md:gap-12">
+                            <!-- Foto Kiri -->
+                            <div class="shrink-0 flex flex-col items-center">
+                                <div class="relative p-1.5 rounded-full bg-gradient-to-tr from-orange-500 via-amber-400 to-sky-400 shadow-[0_0_30px_rgba(249,115,22,0.35)]">
+                                    <img src="https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEi9zcnQpJRHzbNdXdJnBfWi3x2ilVoHEag66f4lPAnKv0HCuu9NX1UYa1F-IDchWtKCuNuYO-jPQfXstAviK754_CEzy2sW1h3uV8RmZEQv3trMZoJ1suy_VQtiVgmtt0TrVU6NUhWq1HjD4axR32RIFLQr-3gxpruVSF9XPEbSf77bYADJmZczVdpD0qdc/s2215/FAISAL%20%23%23%23.png" alt="Foto Profil Faisal" class="w-44 h-44 md:w-52 md:h-52 rounded-full object-cover border-4 border-slate-900" style="object-position: center 10%;" onerror="this.src='https://placehold.co/200x200/1e293b/fbbf24?text=FAISAL';">
+                                </div>
+                            </div>
+
+                            <div class="hidden md:block w-px self-stretch bg-gradient-to-b from-transparent via-slate-500/60 to-transparent"></div>
+
+                            <!-- Identitas Kanan -->
+                            <div class="flex-1 flex flex-col items-center md:items-start text-center md:text-left">
+                                <span class="inline-block px-3 py-1 mb-3 text-xs font-bold tracking-widest uppercase text-amber-300 bg-orange-950/70 border border-orange-500/40 rounded-full">
+                                    Pengembang Laboratorium Maya
+                                </span>
+                                <h3 class="text-4xl md:text-5xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-yellow-300 via-orange-300 to-sky-400 tracking-wider uppercase drop-shadow-sm">
+                                    FAISAL
+                                </h3>
+                                <p class="text-orange-300 font-semibold text-xl mt-1 mb-5">Guru Kimia</p>
+
+                                <div class="w-full space-y-3 text-slate-200 text-base mb-6">
+                                    <div class="flex items-center justify-center md:justify-start gap-3">
+                                        <span class="w-9 h-9 shrink-0 rounded-lg bg-slate-800/90 border border-slate-600 flex items-center justify-center text-orange-400">🏫</span>
+                                        <span class="font-medium text-white">SMAN 8 Sidenreng Rappang</span>
+                                    </div>
+                                    <div class="flex items-center justify-center md:justify-start gap-3">
+                                        <span class="w-9 h-9 shrink-0 rounded-lg bg-slate-800/90 border border-slate-600 flex items-center justify-center text-sky-400">🏛️</span>
+                                        <span class="text-slate-300">Dinas Pendidikan Provinsi Sulawesi Selatan</span>
+                                    </div>
+                                </div>
+
+                                <div class="bg-slate-800/90 border border-yellow-500/40 px-5 py-2.5 rounded-xl shadow-inner inline-flex items-center gap-3">
+                                    <span class="text-yellow-400">✉️</span>
+                                    <span class="text-yellow-300 text-sm md:text-base font-medium tracking-wide">faisal031@guru.sma.belajar.id</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </main>
+    </div>
+
+    <!-- ==================== JAVASCRIPT LOGIC ==================== -->
+    <script>
+        // --- 1. Full-Width Resize ---
+        function resizeApp() {
+            const wrapper = document.getElementById('app-wrapper');
+            if (!wrapper) return;
+            wrapper.style.width = '100vw';
+            wrapper.style.height = `${window.innerHeight}px`;
+            drawChart();
+        }
+        window.addEventListener('resize', resizeApp);
+        window.addEventListener('load', resizeApp);
+
+        // --- 2. Web Audio API ---
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        let audioCtx;
+        function initAudio() {
+            if (!audioCtx) audioCtx = new AudioContext();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+        }
+        function playSound(type) {
+            try {
+                initAudio();
+                const now = audioCtx.currentTime;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain); gain.connect(audioCtx.destination);
+
+                if (type === 'click') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(750, now);
+                    osc.frequency.exponentialRampToValueAtTime(1150, now + 0.05);
+                    gain.gain.setValueAtTime(0.15, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.08);
+                    osc.start(now); osc.stop(now + 0.08);
+                } else if (type === 'chime') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(523.25, now);
+                    osc.frequency.setValueAtTime(659.25, now + 0.14);
+                    osc.frequency.setValueAtTime(783.99, now + 0.28);
+                    osc.frequency.setValueAtTime(1046.50, now + 0.42);
+                    gain.gain.setValueAtTime(0.22, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 1.2);
+                    osc.start(now); osc.stop(now + 1.2);
+                } else if (type === 'success') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(440, now);
+                    osc.frequency.setValueAtTime(554.37, now + 0.1);
+                    osc.frequency.setValueAtTime(659.25, now + 0.2);
+                    osc.frequency.setValueAtTime(880, now + 0.3);
+                    gain.gain.setValueAtTime(0.18, now);
+                    gain.gain.linearRampToValueAtTime(0, now + 0.45);
+                    osc.start(now); osc.stop(now + 0.45);
+                } else if (type === 'error') {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(200, now);
+                    osc.frequency.linearRampToValueAtTime(110, now + 0.22);
+                    gain.gain.setValueAtTime(0.14, now);
+                    gain.gain.linearRampToValueAtTime(0, now + 0.22);
+                    osc.start(now); osc.stop(now + 0.22);
+                } else if (type === 'pour') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(320, now);
+                    osc.frequency.exponentialRampToValueAtTime(620, now + 0.25);
+                    gain.gain.setValueAtTime(0.14, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.35);
+                    osc.start(now); osc.stop(now + 0.35);
+                } else if (type === 'achievement') {
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(523.25, now);
+                    osc.frequency.setValueAtTime(659.25, now + 0.14);
+                    osc.frequency.setValueAtTime(783.99, now + 0.28);
+                    osc.frequency.setValueAtTime(1046.50, now + 0.42);
+                    gain.gain.setValueAtTime(0.12, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 1.3);
+                    osc.start(now); osc.stop(now + 1.3);
+                }
+            } catch (e) {}
+        }
+
+        document.body.addEventListener('pointerdown', (e) => {
+            if (e.target.closest('.btn-interactive') || e.target.tagName.toLowerCase() === 'select') {
+                playSound('click');
+            }
+        });
+
+        // --- 3. Splash Screen & Login ---
+        const splashScreen = document.getElementById('splash-screen');
+        const userInfoScreen = document.getElementById('user-info-screen');
+        const userInfoCard = document.getElementById('user-info-card');
+        const mainHeader = document.getElementById('main-header');
+        const mainContent = document.getElementById('main-content');
+        const loadingContainer = document.getElementById('loading-container');
+        const loadingBar = document.getElementById('loading-bar');
+        const loadingText = document.getElementById('loading-text');
+        const btnMulai = document.getElementById('btn-mulai');
+
+        let loadProgress = 0;
+        const loadInterval = setInterval(() => {
+            loadProgress += Math.floor(Math.random() * 5) + 2;
+            if (loadProgress >= 100) {
+                loadProgress = 100;
+                clearInterval(loadInterval);
+                setTimeout(() => {
+                    loadingContainer.classList.add('opacity-0', 'pointer-events-none');
+                    setTimeout(() => {
+                        loadingContainer.style.display = 'none';
+                        btnMulai.classList.remove('hidden');
+                        void btnMulai.offsetWidth;
+                        btnMulai.classList.remove('scale-90', 'opacity-0');
+                        btnMulai.classList.add('scale-100', 'opacity-100', 'btn-interactive');
+                    }, 280);
+                }, 300);
+            }
+            loadingBar.style.width = loadProgress + '%';
+            loadingText.textContent = loadProgress + '%';
+        }, 35);
+
+        btnMulai.addEventListener('click', () => {
+            playSound('chime');
+            splashScreen.classList.add('opacity-0');
+            splashScreen.style.pointerEvents = 'none';
+            userInfoScreen.classList.remove('hidden');
+            void userInfoScreen.offsetWidth;
+            userInfoScreen.classList.remove('opacity-0');
+            userInfoCard.classList.remove('scale-95');
+            userInfoCard.classList.add('scale-100');
+            setTimeout(() => { splashScreen.style.display = 'none'; }, 700);
+        });
+
+        document.getElementById('btn-masuk-lab').addEventListener('click', () => {
+            const nama = document.getElementById('input-nama').value.trim();
+            const sekolah = document.getElementById('input-sekolah').value.trim();
+            const errMsg = document.getElementById('login-error-msg');
+            if (!nama || !sekolah) {
+                playSound('error');
+                errMsg.classList.remove('hidden');
+                return;
+            }
+            errMsg.classList.add('hidden');
+            playSound('success');
+            document.getElementById('display-user-info').textContent = `Praktikan: ${nama} — ${sekolah}`;
+            userInfoScreen.classList.add('opacity-0');
+            userInfoScreen.style.pointerEvents = 'none';
+            mainHeader.classList.remove('hidden');
+            mainContent.classList.remove('hidden');
+            void mainHeader.offsetWidth;
+            mainHeader.classList.remove('opacity-0');
+            mainContent.classList.remove('opacity-0');
+            setTimeout(() => {
+                userInfoScreen.style.display = 'none';
+                drawChart();
+            }, 700);
+        });
+
+        // --- 4. Navigasi Tab ---
+        const navButtons = document.querySelectorAll('.nav-btn');
+        const tabContents = document.querySelectorAll('.tab-content');
+        navButtons.forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                const targetId = e.currentTarget.getAttribute('data-target');
+                tabContents.forEach(t => t.classList.remove('active'));
+                navButtons.forEach(b => {
+                    b.className = "nav-btn bg-slate-700 hover:bg-slate-600 text-slate-200 px-4 py-2 rounded-md font-semibold text-sm btn-interactive shadow-md";
+                });
+                e.currentTarget.className = "nav-btn bg-orange-600 text-white px-4 py-2 rounded-md font-semibold text-sm btn-interactive shadow-md border border-orange-400";
+                document.getElementById(targetId).classList.add('active');
+                if (targetId === 'tab-simulasi') setTimeout(drawChart, 60);
+            });
+        });
+
+        // --- 5. LOGIKA SIMULASI KALORIMETRI ---
+        const substances = {
+            naoh:   { name: 'NaOH',   mr: 40,  dh: -44.5, type: 'Eksoterm' },
+            cacl2:  { name: 'CaCl₂',  mr: 111, dh: -81.3, type: 'Eksoterm' },
+            nh4no3: { name: 'NH₄NO₃', mr: 80,  dh: +25.7, type: 'Endoterm' },
+            urea:   { name: 'Urea',   mr: 60,  dh: +15.3, type: 'Endoterm' }
+        };
+
+        const T_INITIAL = 25.0;
+        const C_WATER = 4.18; // J / (g °C)
+
+        const selZat = document.getElementById('select-zat');
+        const sliderMassa = document.getElementById('slider-massa');
+        const sliderVol = document.getElementById('slider-vol');
+        const valMassa = document.getElementById('val-massa');
+        const valVol = document.getElementById('val-vol');
+        const btnLarutkan = document.getElementById('btn-larutkan');
+        const btnResetSim = document.getElementById('btn-reset-sim');
+
+        const liquidRect = document.getElementById('liquid-rect');
+        const solidParticles = document.getElementById('solid-particles');
+        const stirrerGroup = document.getElementById('stirrer-group');
+        const thermoMercury = document.getElementById('thermo-mercury');
+        const thermoBulb = document.getElementById('thermo-bulb');
+        const svgTempText = document.getElementById('svg-temp-text');
+        const thermalVapor = document.getElementById('thermal-vapor');
+        const simBadge = document.getElementById('sim-badge');
+
+        let simTimer = null;
+        let chartData = [{ t: 0, temp: T_INITIAL }];
+        let missionColdDone = false;
+        let missionHotDone = false;
+
+        function updatePreviewControls() {
+            const mZat = parseFloat(sliderMassa.value);
+            const vol = parseFloat(sliderVol.value);
+            const sub = substances[selZat.value];
+
+            valMassa.textContent = `${mZat} g`;
+            valVol.textContent = `${vol} mL`;
+            document.getElementById('read-mtot').textContent = `${(vol + mZat).toFixed(0)} g`;
+            document.getElementById('read-mol').textContent = `${(mZat / sub.mr).toFixed(3)} mol`;
+
+            // Update ketinggian cairan (vol 50..200 -> y 275..195)
+            const yPos = 295 - ((vol - 50) / 150) * 105;
+            liquidRect.setAttribute('y', yPos);
+            liquidRect.setAttribute('height', 355 - yPos);
+        }
+
+        function setThermometerVisual(temp) {
+            // Clamp display range 0..75 °C
+            const clamped = Math.max(0, Math.min(75, temp));
+            // y goes from 290 (0°C) up to 75 (75°C)
+            const topY = 290 - (clamped / 75) * 215;
+            thermoMercury.setAttribute('y', topY);
+            thermoMercury.setAttribute('height', 315 - topY);
+            svgTempText.textContent = `${temp.toFixed(1)} °C`;
+
+            // Warna cairan & termometer sesuai suhu
+            if (temp > 27) {
+                thermoMercury.setAttribute('fill', '#ef4444');
+                thermoBulb.setAttribute('fill', '#ef4444');
+                svgTempText.setAttribute('fill', '#fb923c');
+                liquidRect.setAttribute('fill', '#f97316');
+                thermalVapor.setAttribute('opacity', Math.min(1, (temp - 27) / 20));
+            } else if (temp < 23) {
+                thermoMercury.setAttribute('fill', '#38bdf8');
+                thermoBulb.setAttribute('fill', '#38bdf8');
+                svgTempText.setAttribute('fill', '#38bdf8');
+                liquidRect.setAttribute('fill', '#0ea5e9');
+                thermalVapor.setAttribute('opacity', '0');
+            } else {
+                thermoMercury.setAttribute('fill', '#4ade80');
+                thermoBulb.setAttribute('fill', '#4ade80');
+                svgTempText.setAttribute('fill', '#4ade80');
+                liquidRect.setAttribute('fill', '#38bdf8');
+                thermalVapor.setAttribute('opacity', '0');
+            }
+        }
+
+        function spawnSolidParticles(count) {
+            solidParticles.innerHTML = '';
+            for (let i = 0; i < count; i++) {
+                const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                c.setAttribute('cx', 130 + Math.random() * 100);
+                c.setAttribute('cy', 260 + Math.random() * 68);
+                c.setAttribute('r', 2.5 + Math.random() * 2);
+                c.setAttribute('fill', '#f8fafc');
+                c.setAttribute('opacity', '0.9');
+                solidParticles.appendChild(c);
+            }
+        }
+
+        function showAchievement(icon, title, desc) {
+            playSound('achievement');
+            const pop = document.getElementById('achievement-popup');
+            document.getElementById('ach-icon').textContent = icon;
+            document.getElementById('ach-title').textContent = title;
+            document.getElementById('ach-desc').textContent = desc;
+            pop.classList.remove('opacity-0', 'scale-50');
+            pop.classList.add('opacity-100', 'scale-100');
+            setTimeout(() => {
+                pop.classList.remove('opacity-100', 'scale-100');
+                pop.classList.add('opacity-0', 'scale-50');
+            }, 3800);
+        }
+
+        function drawChart() {
+            const canvas = document.getElementById('temp-chart');
+            if (!canvas || !canvas.parentElement) return;
+            const rect = canvas.parentElement.getBoundingClientRect();
+            if (rect.width === 0 || rect.height === 0) return;
+
+            canvas.width = rect.width;
+            canvas.height = rect.height;
+            const ctx = canvas.getContext('2d');
+            const w = canvas.width;
+            const h = canvas.height;
+            ctx.clearRect(0, 0, w, h);
+
+            const padL = 34, padR = 12, padT = 10, padB = 20;
+            const plotW = w - padL - padR;
+            const plotH = h - padT - padB;
+
+            // Rentang suhu grafik: 0 - 65 °C
+            const minT = 0, maxT = 65;
+
+            // Grid horizontal
+            ctx.strokeStyle = '#334155';
+            ctx.lineWidth = 1;
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = '10px monospace';
+            [0, 15, 25, 45, 65].forEach(val => {
+                const y = padT + plotH - ((val - minT) / (maxT - minT)) * plotH;
+                ctx.beginPath();
+                ctx.moveTo(padL, y);
+                ctx.lineTo(w - padR, y);
+                ctx.stroke();
+                ctx.fillText(val + '°', 4, y + 3);
+            });
+
+            // Sumbu
+            ctx.strokeStyle = '#64748b';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(padL, padT);
+            ctx.lineTo(padL, h - padB);
+            ctx.lineTo(w - padR, h - padB);
+            ctx.stroke();
+
+            // Kurva Suhu
+            if (chartData.length > 0) {
+                const lastTemp = chartData[chartData.length - 1].temp;
+                ctx.strokeStyle = lastTemp > 25.5 ? '#f97316' : (lastTemp < 24.5 ? '#38bdf8' : '#4ade80');
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                chartData.forEach((pt, idx) => {
+                    const x = padL + (pt.t / 10) * plotW;
+                    const clamped = Math.max(minT, Math.min(maxT, pt.temp));
+                    const y = padT + plotH - ((clamped - minT) / (maxT - minT)) * plotH;
+                    if (idx === 0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                });
+                ctx.stroke();
+            }
+        }
+
+        function resetSimulation() {
+            if (simTimer) clearInterval(simTimer);
+            simTimer = null;
+            stirrerGroup.classList.remove('stirring');
+            solidParticles.innerHTML = '';
+            chartData = [{ t: 0, temp: T_INITIAL }];
+            setThermometerVisual(T_INITIAL);
+            document.getElementById('read-t2').textContent = '25,0 °C';
+            document.getElementById('read-dt').textContent = '0,0 °C';
+            document.getElementById('read-qlar').textContent = '0,00 kJ';
+            document.getElementById('read-jenis').textContent = '-';
+            document.getElementById('read-jenis').className = 'font-bold text-slate-300';
+            simBadge.textContent = 'Siap diuji • Suhu Awal: 25,0 °C';
+            simBadge.className = 'mb-2 px-4 py-1.5 rounded-full text-xs sm:text-sm font-bold bg-slate-800 text-slate-300 border border-slate-600 transition-all duration-300';
+            btnLarutkan.disabled = false;
+            btnLarutkan.classList.remove('opacity-60');
+            updatePreviewControls();
+            drawChart();
+        }
+
+        btnLarutkan.addEventListener('click', () => {
+            if (simTimer) clearInterval(simTimer);
+            playSound('pour');
+
+            const sub = substances[selZat.value];
+            const mZat = parseFloat(sliderMassa.value);
+            const vol = parseFloat(sliderVol.value);
+            const mTotal = vol + mZat;
+            const mol = mZat / sub.mr;
+
+            // q_reaksi (J) = mol * dh (kJ/mol) * 1000
+            const qReaksiJ = mol * sub.dh * 1000;
+            const qLarutanJ = -qReaksiJ;
+            const deltaT = qLarutanJ / (mTotal * C_WATER);
+            const targetTemp = Math.max(0.5, Math.min(74.0, T_INITIAL + deltaT));
+
+            spawnSolidParticles(Math.min(28, Math.round(mZat * 1.4)));
+            stirrerGroup.classList.add('stirring');
+            btnLarutkan.disabled = true;
+            btnLarutkan.classList.add('opacity-60');
+
+            simBadge.textContent = `Mengaduk ${mZat} g ${sub.name} dalam ${vol} mL air...`;
+            simBadge.className = 'mb-2 px-4 py-1.5 rounded-full text-xs sm:text-sm font-bold bg-amber-600/30 text-amber-300 border border-amber-500';
+
+            chartData = [{ t: 0, temp: T_INITIAL }];
+            let step = 0;
+            const totalSteps = 25; // ~2.5 detik animasi mulus (10 detik simulasi)
+
+            simTimer = setInterval(() => {
+                step++;
+                const progress = step / totalSteps;
+                // Kurva eksponensial halus menuju suhu kesetimbangan termal
+                const ease = 1 - Math.pow(1 - progress, 3);
+                const currTemp = T_INITIAL + (targetTemp - T_INITIAL) * ease;
+                const simTime = progress * 10;
+
+                chartData.push({ t: simTime, temp: currTemp });
+                setThermometerVisual(currTemp);
+                drawChart();
+
+                // Pudarkan partikel padatan saat melarut
+                solidParticles.style.opacity = Math.max(0, 1 - progress * 1.2);
+
+                const currDT = currTemp - T_INITIAL;
+                document.getElementById('read-t2').textContent = `${currTemp.toFixed(1).replace('.', ',')} °C`;
+                document.getElementById('read-dt').textContent = `${currDT >= 0 ? '+' : ''}${currDT.toFixed(1).replace('.', ',')} °C`;
+
+                if (step >= totalSteps) {
+                    clearInterval(simTimer);
+                    simTimer = null;
+                    stirrerGroup.classList.remove('stirring');
+                    solidParticles.innerHTML = '';
+                    solidParticles.style.opacity = '1';
+                    btnLarutkan.disabled = false;
+                    btnLarutkan.classList.remove('opacity-60');
+
+                    const qLarKJ = qLarutanJ / 1000;
+                    document.getElementById('read-qlar').textContent = `${qLarKJ >= 0 ? '+' : ''}${qLarKJ.toFixed(2).replace('.', ',')} kJ`;
+
+                    if (sub.type === 'Eksoterm') {
+                        document.getElementById('read-jenis').textContent = 'Eksoterm (ΔH < 0)';
+                        document.getElementById('read-jenis').className = 'font-bold text-orange-400';
+                        simBadge.textContent = `🔥 Reaksi Eksoterm Selesai! Suhu Naik ke ${targetTemp.toFixed(1).replace('.', ',')} °C`;
+                        simBadge.className = 'mb-2 px-4 py-1.5 rounded-full text-xs sm:text-sm font-bold bg-orange-600/30 text-orange-300 border border-orange-500';
+                    } else {
+                        document.getElementById('read-jenis').textContent = 'Endoterm (ΔH > 0)';
+                        document.getElementById('read-jenis').className = 'font-bold text-sky-400';
+                        simBadge.textContent = `❄️ Reaksi Endoterm Selesai! Suhu Turun ke ${targetTemp.toFixed(1).replace('.', ',')} °C`;
+                        simBadge.className = 'mb-2 px-4 py-1.5 rounded-full text-xs sm:text-sm font-bold bg-sky-600/30 text-sky-300 border border-sky-500';
+                    }
+                    playSound('success');
+
+                    // Cek Misi Cold Pack (<= 15.0 °C)
+                    if (targetTemp <= 15.0 && !missionColdDone) {
+                        missionColdDone = true;
+                        document.getElementById('mission-cold').className = 'flex items-center justify-between text-xs bg-sky-900/60 px-2.5 py-1.5 rounded border border-sky-400 text-sky-200';
+                        document.getElementById('mission-cold-status').textContent = 'Selesai ✓';
+                        document.getElementById('mission-cold-status').className = 'text-emerald-400 font-bold';
+                        showAchievement('❄️', 'Misi Cold Pack Berhasil!', `Suhu mencapai ${targetTemp.toFixed(1)}°C! Siap untuk kompres cedera atlet.`);
+                    }
+
+                    // Cek Misi Hot Pack (>= 45.0 °C)
+                    if (targetTemp >= 45.0 && !missionHotDone) {
+                        missionHotDone = true;
+                        document.getElementById('mission-hot').className = 'flex items-center justify-between text-xs bg-orange-900/60 px-2.5 py-1.5 rounded border border-orange-400 text-orange-200';
+                        document.getElementById('mission-hot-status').textContent = 'Selesai ✓';
+                        document.getElementById('mission-hot-status').className = 'text-emerald-400 font-bold';
+                        showAchievement('🔥', 'Misi Hot Pack Berhasil!', `Suhu mencapai ${targetTemp.toFixed(1)}°C! Penghangat pendaki siap digunakan.`);
+                    }
+                }
+            }, 95);
+        });
+
+        btnResetSim.addEventListener('click', () => {
+            sliderMassa.value = 10;
+            sliderVol.value = 100;
+            resetSimulation();
+        });
+
+        [selZat, sliderMassa, sliderVol].forEach(el => {
+            el.addEventListener('input', () => {
+                if (simTimer) resetSimulation();
+                else updatePreviewControls();
+            });
+        });
+
+        resetSimulation();
+
+        // --- 6. LOGIKA KUIS TANTANGAN ---
+        document.getElementById('btn-submit-quiz').addEventListener('click', () => {
+            const form = document.getElementById('quiz-form');
+            const answers = { q1: 'b', q2: 'c', q3: 'b', q4: 'c', q5: 'a' };
+
+            document.querySelectorAll('#quiz-form label').forEach(lbl => {
+                lbl.classList.remove('bg-green-500/20', 'border-green-500', 'bg-red-500/20', 'border-red-500', 'border', 'rounded', 'p-1.5');
+            });
+
+            let allAnswered = true;
+            for (let q in answers) {
+                if (!form.elements[q].value) allAnswered = false;
+            }
+
+            const feedback = document.getElementById('quiz-feedback');
+            const badge = document.getElementById('quiz-score-badge');
+            const btnCert = document.getElementById('btn-cetak-sertifikat');
+            feedback.classList.remove('hidden');
+            btnCert.classList.add('hidden');
+
+            if (!allAnswered) {
+                feedback.textContent = 'Harap jawab semua 5 soal terlebih dahulu!';
+                feedback.className = 'mt-5 w-full max-w-md rounded-lg p-4 text-center font-bold text-base border bg-yellow-600/30 border-yellow-500 text-yellow-300';
+                playSound('error');
+                return;
+            }
+
+            let score = 0;
+            for (let q in answers) {
+                const radios = form.elements[q];
+                let chosen, correct;
+                for (let i = 0; i < radios.length; i++) {
+                    if (radios[i].checked) chosen = radios[i];
+                    if (radios[i].value === answers[q]) correct = radios[i];
+                }
+                if (chosen.value === answers[q]) {
+                    score += 20;
+                    chosen.parentElement.classList.add('bg-green-500/20', 'border-green-500', 'border', 'rounded', 'p-1.5');
+                } else {
+                    chosen.parentElement.classList.add('bg-red-500/20', 'border-red-500', 'border', 'rounded', 'p-1.5');
+                    correct.parentElement.classList.add('bg-green-500/20', 'border-green-500', 'border', 'rounded', 'p-1.5');
+                }
+            }
+
+            badge.textContent = `Nilai: ${score}`;
+            badge.classList.remove('hidden');
+
+            if (score === 100) {
+                feedback.textContent = 'Luar Biasa! Nilai Anda 100 (Sempurna). Anda menguasai Kalorimetri!';
+                feedback.className = 'mt-5 w-full max-w-md rounded-lg p-4 text-center font-bold text-base border bg-green-600/30 border-green-500 text-green-300';
+                badge.className = 'text-lg bg-green-600 px-4 py-1 rounded-full shadow-lg animate-pulse';
+                btnCert.classList.remove('hidden');
+                playSound('achievement');
+
+                const end = Date.now() + 2800;
+                (function frame() {
+                    confetti({ particleCount: 5, angle: 60, spread: 55, origin: { x: 0 }, colors: ['#f97316', '#38bdf8', '#facc15'] });
+                    confetti({ particleCount: 5, angle: 120, spread: 55, origin: { x: 1 }, colors: ['#f97316', '#38bdf8', '#facc15'] });
+                    if (Date.now() < end) requestAnimationFrame(frame);
+                }());
+            } else if (score >= 60) {
+                feedback.textContent = `Bagus! Nilai Anda: ${score}. Pelajari kembali jawaban yang masih keliru.`;
+                feedback.className = 'mt-5 w-full max-w-md rounded-lg p-4 text-center font-bold text-base border bg-blue-600/30 border-blue-500 text-blue-300';
+                badge.className = 'text-lg bg-blue-600 px-4 py-1 rounded-full shadow-lg';
+                playSound('success');
+            } else {
+                feedback.textContent = `Nilai Anda: ${score}. Silakan ulangi simulasi dan baca kembali Teori.`;
+                feedback.className = 'mt-5 w-full max-w-md rounded-lg p-4 text-center font-bold text-base border bg-red-600/30 border-red-500 text-red-300';
+                badge.className = 'text-lg bg-red-600 px-4 py-1 rounded-full shadow-lg';
+                playSound('error');
+            }
+        });
+
+        // --- 7. CETAK LKPD PDF ---
+        function printLKPD() {
+            playSound('click');
+            const nama = document.getElementById('input-nama').value || '_______________________';
+            const sekolah = document.getElementById('input-sekolah').value || '_______________________';
+            const kelompok = document.getElementById('lkpd-kelompok').value.trim();
+
+            const e1 = document.getElementById('esai-1').value.trim();
+            const e2 = document.getElementById('esai-2').value.trim();
+            const e3 = document.getElementById('esai-3').value.trim();
+            const e4 = document.getElementById('esai-4').value.trim();
+            const e5 = document.getElementById('esai-5').value.trim();
+
+            const cells = document.querySelectorAll('.lkpd-cell');
+            let valid = Boolean(kelompok && e1 && e2 && e3 && e4 && e5);
+            cells.forEach(c => { if (!c.value.trim()) valid = false; });
+
+            const fb = document.getElementById('lkpd-feedback');
+            if (!valid) {
+                fb.textContent = 'Harap lengkapi nama kelompok, semua sel tabel pengamatan, dan 5 soal analisis sebelum mencetak PDF!';
+                fb.className = 'mt-3 w-full max-w-md rounded-lg p-3 text-center font-bold text-sm border bg-red-600/30 border-red-500 text-red-300 block';
+                playSound('error');
+                return;
+            }
+            fb.classList.add('hidden');
+
+            const zatNames = ['NaOH (Mr 40)', 'CaCl₂ (Mr 111)', 'NH₄NO₃ (Mr 80)', 'Urea (Mr 60)'];
+            let rowsHTML = '';
+            for (let i = 0; i < 4; i++) {
+                rowsHTML += `<tr>
+                    <td>${zatNames[i]}</td>
+                    <td>${cells[i*5].value}</td>
+                    <td>${cells[i*5+1].value}</td>
+                    <td>${cells[i*5+2].value}</td>
+                    <td>${cells[i*5+3].value}</td>
+                    <td>${cells[i*5+4].value}</td>
+                </tr>`;
+            }
+
+            let iframe = document.getElementById('print-iframe');
+            if (!iframe) {
+                iframe = document.createElement('iframe');
+                iframe.id = 'print-iframe';
+                iframe.style.position = 'absolute';
+                iframe.style.width = '0';
+                iframe.style.height = '0';
+                iframe.style.border = 'none';
+                document.body.appendChild(iframe);
+            }
+
+            const doc = iframe.contentWindow.document;
+            doc.open();
+            doc.write(`
+                <!DOCTYPE html>
+                <html lang="id"><head><meta charset="UTF-8"><title>LKPD Kalorimetri</title>
+                <style>
+                    body { font-family: 'Times New Roman', serif; padding: 30px 40px; color: #000; line-height: 1.5; font-size: 14px; }
+                    .header { border-bottom: 3px solid #000; padding-bottom: 12px; margin-bottom: 20px; text-align: center; }
+                    .header h2 { margin: 0; font-size: 19px; }
+                    .header h3 { margin: 4px 0 0; font-size: 16px; font-weight: normal; }
+                    table.id { width: 100%; margin-bottom: 20px; }
+                    table.data { width: 100%; border-collapse: collapse; margin-bottom: 22px; }
+                    table.data th, table.data td { border: 1px solid #000; padding: 8px; text-align: center; }
+                    table.data th { background: #f2f2f2; }
+                    .sec { font-weight: bold; font-size: 15px; margin: 16px 0 8px; }
+                    .q { font-weight: bold; margin-top: 10px; }
+                    .a { padding-left: 14px; border-bottom: 1px dotted #777; min-height: 26px; margin-bottom: 10px; }
+                    .ttd { margin-top: 35px; float: right; width: 230px; text-align: center; }
+                    @media print { @page { size: A4 portrait; margin: 1.8cm; } }
+                </style></head><body>
+                    <div class="header">
+                        <h2>LEMBAR KERJA PESERTA DIDIK (LKPD)</h2>
+                        <h3>Praktikum Maya: Penentuan Entalpi Reaksi (Kalorimetri) — Fase F</h3>
+                    </div>
+                    <table class="id">
+                        <tr><td style="width:150px;">Nama Praktikan</td><td>: ${nama}</td></tr>
+                        <tr><td>Asal Sekolah</td><td>: ${sekolah}</td></tr>
+                        <tr><td>Kelompok / Anggota</td><td>: ${kelompok}</td></tr>
+                    </table>
+                    <div class="sec">A. Tabel Pengamatan &amp; Perhitungan (Volume Air = 100 mL, T₁ = 25,0 °C)</div>
+                    <table class="data">
+                        <thead><tr><th>Zat Padat</th><th>Massa (g)</th><th>T₂ (°C)</th><th>ΔT (°C)</th><th>Jenis Reaksi</th><th>ΔH (kJ/mol)</th></tr></thead>
+                        <tbody>${rowsHTML}</tbody>
+                    </table>
+                    <div class="sec">B. Analisis dan Kesimpulan</div>
+                    <div class="q">1. Pengelompokan zat eksoterm &amp; endoterm serta ciri pada termometer:</div><div class="a">${e1.replace(/\n/g,'<br>')}</div>
+                    <div class="q">2. Alasan tanda q reaksi berlawanan dengan q larutan:</div><div class="a">${e2.replace(/\n/g,'<br>')}</div>
+                    <div class="q">3. Pengaruh massa zat terhadap ΔT dan ΔH molar:</div><div class="a">${e3.replace(/\n/g,'<br>')}</div>
+                    <div class="q">4. Rancangan Instant Cold Pack (≤ 15°C):</div><div class="a">${e4.replace(/\n/g,'<br>')}</div>
+                    <div class="q">5. Rancangan Hot Pack (≥ 45°C) dan persamaan termokimia:</div><div class="a">${e5.replace(/\n/g,'<br>')}</div>
+                    <div class="ttd">
+                        Mengetahui,<br>Guru Mata Pelajaran Kimia<br><br><br><br>
+                        <strong><u>FAISAL</u></strong>
+                    </div>
+                </body></html>
+            `);
+            doc.close();
+            setTimeout(() => { iframe.contentWindow.focus(); iframe.contentWindow.print(); }, 450);
+        }
+
+        // --- 8. CETAK SERTIFIKAT PENGHARGAAN ---
+        function printSertifikat() {
+            playSound('click');
+            const nama = document.getElementById('input-nama').value || 'Siswa Teladan';
+            const sekolah = document.getElementById('input-sekolah').value || 'SMAN 8 Sidenreng Rappang';
+            const dateStr = new Date().toLocaleDateString('id-ID', { year: 'numeric', month: 'long', day: 'numeric' });
+
+            let iframe = document.getElementById('print-iframe');
+            if (!iframe) {
+                iframe = document.createElement('iframe');
+                iframe.id = 'print-iframe';
+                iframe.style.position = 'absolute';
+                iframe.style.width = '0';
+                iframe.style.height = '0';
+                iframe.style.border = 'none';
+                document.body.appendChild(iframe);
+            }
+
+            const doc = iframe.contentWindow.document;
+            doc.open();
+            doc.write(`
+                <!DOCTYPE html>
+                <html lang="id"><head><meta charset="UTF-8"><title>Sertifikat Kalorimetri</title>
+                <style>
+                    @page { size: A4 landscape; margin: 0; }
+                    body { font-family: 'Georgia', serif; margin: 0; display: flex; justify-content: center; align-items: center; height: 100vh; background: #fff7ed; -webkit-print-color-adjust: exact; }
+                    .cert { width: 1050px; height: 700px; background: #fff; border: 20px solid #9a3412; padding: 40px; box-sizing: border-box; position: relative; text-align: center; display: flex; flex-direction: column; }
+                    .cert::before { content: ''; position: absolute; top: 10px; left: 10px; right: 10px; bottom: 10px; border: 5px double #f59e0b; }
+                    .title { font-size: 52px; font-weight: bold; color: #9a3412; margin-top: 18px; text-transform: uppercase; letter-spacing: 5px; }
+                    .sub { font-size: 24px; color: #475569; margin-top: 12px; font-style: italic; font-family: Arial, sans-serif; }
+                    .pre { font-size: 21px; color: #334155; margin-top: 38px; }
+                    .name { font-size: 48px; font-weight: bold; color: #d97706; margin-top: 18px; text-decoration: underline; text-decoration-color: #fbbf24; font-family: Arial, sans-serif; }
+                    .school { font-size: 23px; color: #0f172a; margin-top: 10px; font-weight: bold; }
+                    .reason { font-size: 19px; color: #334155; margin-top: 28px; line-height: 1.65; max-width: 850px; margin-left: auto; margin-right: auto; }
+                    .footer { margin-top: auto; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; padding: 0 60px; position: relative; z-index: 10; }
+                    .date-block, .sig-block { width: 280px; }
+                    .date-text { font-size: 16px; font-weight: bold; color: #0f172a; }
+                    .sig-name { font-size: 20px; font-weight: bold; color: #0f172a; margin-bottom: 5px; }
+                    .line { border-top: 2px solid #0f172a; margin-bottom: 4px; }
+                    .badge { width: 110px; height: 110px; background: linear-gradient(135deg, #fbbf24, #ea580c); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 46px; border: 5px solid #fff; box-shadow: 0 4px 15px rgba(0,0,0,0.2); }
+                </style></head><body>
+                    <div class="cert">
+                        <div class="title">Sertifikat Penghargaan</div>
+                        <div class="sub">Laboratorium Maya Kimia: Penentuan Entalpi Reaksi (Kalorimetri)</div>
+                        <div class="pre">Diberikan dengan penuh kebanggaan kepada:</div>
+                        <div class="name">${nama}</div>
+                        <div class="school">${sekolah}</div>
+                        <div class="reason">
+                            Telah berhasil melaksanakan eksperimen kalorimetri, menganalisis perubahan entalpi reaksi eksoterm &amp; endoterm, serta menyelesaikan Tantangan Kuis dengan nilai <strong style="color:#16a34a;">SEMPURNA (100)</strong>.
+                        </div>
+                        <div class="footer">
+                            <div class="date-block">
+                                <div style="height: 55px;"></div>
+                                <div class="date-text">Tanggal: ${dateStr}</div>
+                            </div>
+                            <div class="badge">🏆</div>
+                            <div class="sig-block">
+                                <div style="height: 32px;"></div>
+                                <div class="sig-name">FAISAL</div>
+                                <div class="line"></div>
+                                <div style="font-size: 16px; color: #475569;">Guru Mata Pelajaran Kimia</div>
+                            </div>
+                        </div>
+                    </div>
+                </body></html>
+            `);
+            doc.close();
+            setTimeout(() => { iframe.contentWindow.focus(); iframe.contentWindow.print(); }, 450);
+        }
+    </script>
+</body>
+</html>
